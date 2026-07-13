@@ -228,6 +228,14 @@ document.addEventListener("DOMContentLoaded", () => {
   if (matchButton) {
     matchButton.addEventListener("click", matchResumeToJobDescription);
   }
+  const atsButton = document.getElementById("ats-button");
+  if (atsButton) {
+    atsButton.addEventListener("click", analyzeATSResume);
+  }
+  const predictButton = document.getElementById("predict-button");
+  if (predictButton) {
+    predictButton.addEventListener("click", predictShortlisting);
+  }
 });
 
 async function uploadJobDescription(event) {
@@ -295,9 +303,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
 function updateMatchButtonState() {
   const matchButton = document.getElementById("match-button");
-  if (!matchButton) return;
+  const atsButton = document.getElementById("ats-button");
+  const predictButton = document.getElementById("predict-button");
+  const enabled = Boolean(latestResumeId && latestJobDescriptionId);
 
-  matchButton.disabled = !(latestResumeId && latestJobDescriptionId);
+  if (matchButton) {
+    matchButton.disabled = !enabled;
+  }
+  if (atsButton) {
+    atsButton.disabled = !enabled;
+  }
+  if (predictButton) {
+    predictButton.disabled = !enabled;
+  }
 }
 
 async function matchResumeToJobDescription() {
@@ -330,13 +348,16 @@ async function matchResumeToJobDescription() {
 function renderMatchResult(result) {
   const overallScore = document.getElementById("overall-score");
   const scoreBars = document.getElementById("match-score-bars");
+  const scoreBreakdown = document.getElementById("overall-score-breakdown");
   const missingSkills = document.getElementById("missing-skills");
   const matchedSkills = document.getElementById("matched-skills");
+  const missingKeywords = document.getElementById("missing-keywords");
+  const matchedKeywords = document.getElementById("matched-keywords");
   const strengths = document.getElementById("match-strengths");
   const weaknesses = document.getElementById("match-weaknesses");
   const recommendations = document.getElementById("match-recommendations");
 
-  if (!overallScore || !scoreBars || !missingSkills || !matchedSkills || !strengths || !weaknesses || !recommendations) {
+  if (!overallScore || !scoreBars || !scoreBreakdown || !missingSkills || !matchedSkills || !missingKeywords || !matchedKeywords || !strengths || !weaknesses || !recommendations) {
     return;
   }
 
@@ -350,8 +371,11 @@ function renderMatchResult(result) {
     .map(([label, value]) => buildProgressBar(label, value || 0))
     .join("");
 
-  missingSkills.innerHTML = buildPillList(result.missing_skills, "No required skills missing.");
+  scoreBreakdown.innerHTML = buildScoreBreakdown(result.overall_score_breakdown);
+  missingSkills.innerHTML = buildPillList(result.missing_skills, "No job skills missing.");
   matchedSkills.innerHTML = buildPillList(result.matched_skills, "No matched skills detected yet.");
+  missingKeywords.innerHTML = buildPillList(result.missing_keywords, "No job keywords missing.");
+  matchedKeywords.innerHTML = buildPillList(result.matched_keywords, "No matched keywords detected yet.");
   strengths.innerHTML = buildBulletList(result.strengths, "No major strengths detected yet.");
   weaknesses.innerHTML = buildBulletList(result.weaknesses, "No major weaknesses detected.");
   recommendations.innerHTML = buildBulletList(result.recommendations, "No recommendations needed.");
@@ -370,6 +394,116 @@ function buildProgressBar(label, value) {
       </div>
     </div>
   `;
+}
+
+function buildScoreBreakdown(items) {
+  if (!Array.isArray(items) || !items.length) {
+    return '<div class="text-muted">No score calculation available.</div>';
+  }
+
+  return `
+    <div class="table-responsive">
+      <table class="table table-sm align-middle mb-0">
+        <thead>
+          <tr>
+            <th>Component</th>
+            <th class="text-end">Score</th>
+            <th class="text-end">Weight</th>
+            <th class="text-end">Contribution</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${items
+            .map((item) => {
+              const score = Math.max(0, Math.min(100, Number(item.score) || 0));
+              const weight = Math.max(0, Math.min(1, Number(item.weight) || 0));
+              const contribution = Math.max(0, Math.min(100, Number(item.contribution) || 0));
+              return `
+                <tr>
+                  <td>${escapeHtml(String(item.label || ""))}</td>
+                  <td class="text-end">${score}%</td>
+                  <td class="text-end">${Math.round(weight * 100)}%</td>
+                  <td class="text-end">${contribution.toFixed(2)} pts</td>
+                </tr>
+              `;
+            })
+            .join("")}
+        </tbody>
+      </table>
+    </div>
+  `;
+}
+
+async function analyzeATSResume() {
+  const status = document.getElementById("ats-status");
+  const resultBox = document.getElementById("ats-result");
+
+  if (!status || !resultBox) return;
+
+  if (!latestResumeId || !latestJobDescriptionId) {
+    status.innerHTML = '<div class="alert alert-warning">Upload both a resume and a job description first.</div>';
+    return;
+  }
+
+  status.innerHTML = '<div class="alert alert-info">Running ATS analysis...</div>';
+  resultBox.style.display = "none";
+
+  try {
+    const result = await apiRequest("/ats/analyze", {
+      method: "POST",
+      body: JSON.stringify({
+        resume_id: latestResumeId,
+        job_id: latestJobDescriptionId,
+      }),
+    });
+    renderATSResult(result);
+    status.innerHTML = '<div class="alert alert-success">ATS analysis completed successfully.</div>';
+    resultBox.style.display = "block";
+  } catch (error) {
+    status.innerHTML = `<div class="alert alert-danger">${error.message}</div>`;
+    console.error("ATS analysis failed:", error);
+  }
+}
+
+function renderATSResult(result) {
+  const atsScore = document.getElementById("ats-score");
+  const atsGrade = document.getElementById("ats-grade");
+  const confidence = document.getElementById("ats-confidence");
+  const hiringRecommendation = document.getElementById("ats-hiring-recommendation");
+  const scoreBreakdown = document.getElementById("ats-score-breakdown");
+  const strengths = document.getElementById("ats-strengths");
+  const weaknesses = document.getElementById("ats-weaknesses");
+  const missingSkills = document.getElementById("ats-missing-skills");
+  const missingKeywords = document.getElementById("ats-missing-keywords");
+  const recommendations = document.getElementById("ats-recommendations");
+
+  if (!atsScore || !atsGrade || !confidence || !hiringRecommendation || !scoreBreakdown || !strengths || !weaknesses || !missingSkills || !missingKeywords || !recommendations) {
+    return;
+  }
+
+  atsScore.textContent = `${result.ats_score || 0}%`;
+  atsGrade.textContent = result.grade || "D";
+  confidence.textContent = `${result.confidence || 0}%`;
+  hiringRecommendation.textContent = result.hiring_recommendation || "Not Recommended";
+
+  const breakdown = result.score_breakdown || {};
+  scoreBreakdown.innerHTML = [
+    ["Skills", breakdown.skills],
+    ["Experience", breakdown.experience],
+    ["Education", breakdown.education],
+    ["Keyword Optimization", breakdown.keywords],
+    ["Projects", breakdown.projects],
+    ["Certifications", breakdown.certifications],
+    ["Resume Completeness", breakdown.completeness],
+  ]
+    .map(([label, value]) => buildProgressBar(label, value || 0))
+    .join("");
+
+  strengths.innerHTML = buildBulletList(result.strengths, "No major strengths detected yet.");
+  weaknesses.innerHTML = buildBulletList(result.weaknesses, "No major weaknesses detected.");
+  missingSkills.innerHTML = buildPillList(result.missing_skills, "No ATS skills missing.");
+  missingKeywords.innerHTML = buildPillList(result.missing_keywords, "No ATS keywords missing.");
+  recommendations.innerHTML = buildBulletList(result.recommendations, "No recommendations needed.");
 }
 
 function buildPillList(items, emptyMessage) {
@@ -391,5 +525,62 @@ function buildBulletList(items, emptyMessage) {
     <ul class="mb-0 ps-3">
       ${items.map((item) => `<li>${escapeHtml(String(item))}</li>`).join("")}
     </ul>
+  `;
+}
+
+async function predictShortlisting() {
+  const status = document.getElementById("predict-status");
+  const resultBox = document.getElementById("predict-result");
+
+  if (!status || !resultBox) return;
+
+  if (!latestResumeId || !latestJobDescriptionId) {
+    status.innerHTML = '<div class="alert alert-warning">Upload both a resume and a job description first.</div>';
+    return;
+  }
+
+  status.innerHTML = '<div class="alert alert-info">Running ML prediction...</div>';
+  resultBox.style.display = "none";
+
+  try {
+    const result = await apiRequest("/predict", {
+      method: "POST",
+      body: JSON.stringify({
+        resume_id: latestResumeId,
+        job_id: latestJobDescriptionId,
+      }),
+    });
+    renderPredictionResult(result);
+    status.innerHTML = '<div class="alert alert-success">Prediction completed successfully.</div>';
+    resultBox.style.display = "block";
+  } catch (error) {
+    status.innerHTML = `<div class="alert alert-danger">${error.message}</div>`;
+    console.error("Shortlisting prediction failed:", error);
+  }
+}
+
+function renderPredictionResult(result) {
+  const predictLabel = document.getElementById("predict-label");
+  const predictProbability = document.getElementById("predict-probability");
+  const predictProgressBar = document.getElementById("predict-progress-bar");
+
+  if (!predictLabel || !predictProbability || !predictProgressBar) return;
+
+  const isShortlisted = result.prediction === "Likely Shortlisted";
+  const probability = Math.max(0, Math.min(1, Number(result.probability) || 0));
+  const percent = Math.round(probability * 100);
+
+  predictLabel.textContent = result.prediction || "—";
+  predictLabel.className = isShortlisted
+    ? "fs-4 fw-bold text-success"
+    : "fs-4 fw-bold text-danger";
+
+  predictProbability.textContent = `${percent}%`;
+
+  const barColor = isShortlisted ? "bg-success" : "bg-danger";
+  predictProgressBar.innerHTML = `
+    <div class="progress" role="progressbar" aria-label="Shortlisting probability" aria-valuenow="${percent}" aria-valuemin="0" aria-valuemax="100">
+      <div class="progress-bar ${barColor}" style="width: ${percent}%">${percent}%</div>
+    </div>
   `;
 }
