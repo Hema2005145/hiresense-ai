@@ -22,6 +22,8 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api.routes.health import router as health_router
 from app.api.routes.resumes import router as resumes_router
+from app.api.routes.job_descriptions import router as job_descriptions_router
+from app.api.routes.matches import router as matches_router
 from app.config import get_settings
 from app.core.exceptions import HireSenseError
 from app.core.logging_config import configure_logging
@@ -57,6 +59,7 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
     # phases, they get imported here too.
     import app.models.base  # noqa: F401
     import app.models.resume  # noqa: F401
+    import app.models.job_description  # noqa: F401
 
     Base.metadata.create_all(bind=engine)
     logger.info("Database tables ensured.")
@@ -156,6 +159,8 @@ def register_routers(app: FastAPI, api_prefix: str) -> None:
     """
     app.include_router(health_router, prefix=api_prefix)
     app.include_router(resumes_router, prefix=api_prefix)
+    app.include_router(job_descriptions_router, prefix=api_prefix)
+    app.include_router(matches_router, prefix=api_prefix)
 
 
 def mount_static_frontend(app: FastAPI) -> None:

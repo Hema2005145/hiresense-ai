@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+from typing import Any
+
 from pydantic import BaseModel
 
 
@@ -9,3 +11,4 @@ class ResumeUploadResponse(BaseModel):
     page_count: int
     text: str
     status: str
+    parsed_data: dict[str, Any]

@@ -12,6 +12,7 @@ from app.config import Settings, get_settings
 from app.core.exceptions import FileTooLargeError, ParsingError, UnsupportedFileTypeError, ValidationFailedError
 from app.repositories.resume_repository import ResumeRepository
 from app.schemas.resume import ResumeUploadResponse
+from app.services.resume_parser import ResumeParser
 
 logger = logging.getLogger(__name__)
 
@@ -20,6 +21,7 @@ class ResumeService:
     def __init__(self, settings: Settings | None = None) -> None:
         self.settings = settings or get_settings()
         self.repository = ResumeRepository()
+        self.parser = ResumeParser()
 
     def upload_resume(self, file: UploadFile, db: Session) -> ResumeUploadResponse:
         if not file.filename:
@@ -53,6 +55,7 @@ class ResumeService:
         storage_path.write_bytes(contents)
 
         page_count, extracted_text = self._extract_pdf_text(contents)
+        parsed_data = self.parser.parse(extracted_text)
 
         resume = self.repository.create(
             db,
@@ -77,6 +80,7 @@ class ResumeService:
             page_count=page_count,
             text=extracted_text,
             status="success",
+            parsed_data=parsed_data,
         )
 
     def _resolve_upload_dir(self) -> Path:

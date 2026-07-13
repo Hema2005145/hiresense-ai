@@ -1,11 +1,16 @@
 from __future__ import annotations
 
+from uuid import UUID
+
 from sqlalchemy.orm import Session
 
 from app.models.resume import Resume
 
 
 class ResumeRepository:
+    def get_by_id(self, db: Session, resume_id: UUID) -> Resume | None:
+        return db.get(Resume, resume_id)
+
     def create(
         self,
         db: Session,
