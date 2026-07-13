@@ -58,4 +58,62 @@ async function checkApiHealth() {
   }
 }
 
-document.addEventListener("DOMContentLoaded", checkApiHealth);
+async function uploadResume(event) {
+  event.preventDefault();
+
+  const form = document.getElementById("resume-upload-form");
+  const fileInput = document.getElementById("resume-file");
+  const status = document.getElementById("upload-status");
+  const resultBox = document.getElementById("upload-result");
+  const extractedText = document.getElementById("extracted-text");
+
+  if (!form || !fileInput || !status || !resultBox || !extractedText) {
+    return;
+  }
+
+  const file = fileInput.files[0];
+  if (!file) {
+    status.innerHTML = '<div class="alert alert-warning">Please choose a PDF file.</div>';
+    return;
+  }
+
+  const formData = new FormData();
+  formData.append("file", file);
+
+  status.innerHTML = '<div class="alert alert-info">Uploading…</div>';
+  resultBox.style.display = "none";
+
+  try {
+    const response = await fetch(`${API_BASE_URL}/resumes/upload`, {
+      method: "POST",
+      body: formData,
+    });
+
+    const contentType = response.headers.get("content-type") || "";
+    const body = contentType.includes("application/json")
+      ? await response.json()
+      : await response.text();
+
+    if (!response.ok) {
+      const message =
+        (body && body.error && body.error.message) ||
+        `Upload failed with status ${response.status}`;
+      throw new Error(message);
+    }
+
+    status.innerHTML = '<div class="alert alert-success">Upload completed successfully.</div>';
+    extractedText.textContent = body.text || "";
+    resultBox.style.display = "block";
+  } catch (error) {
+    status.innerHTML = `<div class="alert alert-danger">${error.message}</div>`;
+    console.error("Resume upload failed:", error);
+  }
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+  checkApiHealth();
+  const form = document.getElementById("resume-upload-form");
+  if (form) {
+    form.addEventListener("submit", uploadResume);
+  }
+});
