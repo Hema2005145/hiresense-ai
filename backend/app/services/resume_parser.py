@@ -4,9 +4,17 @@ import logging
 import re
 from typing import Any
 
-import spacy
+try:
+    import spacy
+except ImportError:  # pragma: no cover - exercised only when dependency is absent
+    spacy = None
 
 logger = logging.getLogger(__name__)
+
+
+class BlankNlp:
+    def __call__(self, text: str) -> Any:
+        return []
 
 
 class ResumeParser:
@@ -103,6 +111,9 @@ class ResumeParser:
         }
 
     def _load_spacy_model(self) -> Any:
+        if spacy is None:
+            logger.warning("spaCy unavailable; using lightweight blank NLP fallback")
+            return BlankNlp()
         try:
             return spacy.load("en_core_web_sm")
         except OSError:
@@ -126,12 +137,12 @@ class ResumeParser:
             stripped = line.strip()
             if not stripped:
                 continue
-            heading = self._normalize_section_heading(stripped)
+            heading, inline_value = self._split_inline_section(stripped)
             if heading:
                 if current_key and current_lines:
                     sections[current_key] = "\n".join(current_lines).strip()
                 current_key = heading
-                current_lines = []
+                current_lines = [inline_value] if inline_value else []
             elif current_key:
                 current_lines.append(stripped)
 
@@ -139,6 +150,20 @@ class ResumeParser:
             sections[current_key] = "\n".join(current_lines).strip()
 
         return sections
+
+    def _split_inline_section(self, line: str) -> tuple[str | None, str]:
+        heading = self._normalize_section_heading(line)
+        if heading:
+            return heading, ""
+
+        match = re.match(r"^([^:]+):\s*(.+)$", line)
+        if not match:
+            return None, ""
+
+        heading = self._normalize_section_heading(match.group(1))
+        if not heading:
+            return None, ""
+        return heading, match.group(2).strip()
 
     def _normalize_section_heading(self, line: str) -> str | None:
         normalized = re.sub(r"[:\-–—]+$", "", line.strip().lower())

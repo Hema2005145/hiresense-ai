@@ -78,3 +78,21 @@ Evaluate candidate matching quality"""
     assert result["education_requirements"] == "M.S. preferred, B.S. accepted"
     assert "Train ranking models" in result["responsibilities"]
     assert "NLP" in result["keywords"]
+
+
+def test_job_description_parser_detects_inline_skill_headings() -> None:
+    parser = JobDescriptionParser()
+    text = """Backend Engineer
+TalentWorks
+
+Required Skills: Python, FastAPI, PostgreSQL
+Preferred Skills: Docker, AWS
+Experience Required: 3 years building APIs
+Education Requirements: Bachelor's degree"""
+
+    result = parser.parse(text)
+
+    assert result["required_skills"] == ["Python", "FastAPI", "PostgreSQL"]
+    assert result["preferred_skills"] == ["Docker", "AWS"]
+    assert result["required_experience"] == "3 years building APIs"
+    assert result["education_requirements"] == "Bachelor's degree"

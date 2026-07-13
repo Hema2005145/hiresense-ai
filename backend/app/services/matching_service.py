@@ -61,6 +61,46 @@ class KeywordEmbeddingModel:
 
 
 class MatchingService:
+    SCORE_WEIGHTS = {
+        "Skill Match": 0.40,
+        "Experience Match": 0.20,
+        "Education Match": 0.15,
+        "Keyword Match": 0.25,
+    }
+    STOP_WORDS = {
+        "a",
+        "an",
+        "and",
+        "are",
+        "as",
+        "at",
+        "be",
+        "by",
+        "candidate",
+        "company",
+        "for",
+        "from",
+        "in",
+        "including",
+        "is",
+        "it",
+        "job",
+        "of",
+        "on",
+        "or",
+        "our",
+        "role",
+        "skills",
+        "team",
+        "the",
+        "to",
+        "with",
+        "work",
+        "years",
+        "you",
+        "your",
+    }
+
     def __init__(
         self,
         settings: Settings | None = None,
@@ -93,8 +133,10 @@ class MatchingService:
         resume_data = self.resume_parser.parse(resume.text)
         job_data = self._load_job_description_data(job_description.parsed_json, job_description.text)
 
-        required_skills = self._normalize_list(job_data.get("required_skills"))
-        preferred_skills = self._normalize_list(job_data.get("preferred_skills"))
+        required_skills, preferred_skills = self._extract_job_skills(
+            job_data,
+            job_description.text,
+        )
         resume_skills = self._normalize_list(resume_data.get("skills"))
         job_skills = self._dedupe(required_skills + preferred_skills)
 
@@ -111,16 +153,19 @@ class MatchingService:
             resume_data.get("education", ""),
             job_data.get("education_requirements", ""),
         )
-        keyword_match = self._score_keywords(
+        matched_keywords, missing_keywords, keyword_match = self._score_keywords(
             resume.text,
             self._normalize_list(job_data.get("keywords")) + job_skills,
         )
 
+        overall_score_breakdown = self._build_score_breakdown(
+            skill_match=skill_match,
+            experience_match=experience_match,
+            education_match=education_match,
+            keyword_match=keyword_match,
+        )
         overall_score = self._clamp_score(
-            (skill_match * 0.4)
-            + (experience_match * 0.2)
-            + (education_match * 0.15)
-            + (keyword_match * 0.25)
+            sum(item["contribution"] for item in overall_score_breakdown)
         )
         strengths, weaknesses, recommendations = self._build_feedback(
             skill_match=skill_match,
@@ -144,8 +189,11 @@ class MatchingService:
             experience_match=experience_match,
             education_match=education_match,
             keyword_match=keyword_match,
+            overall_score_breakdown=overall_score_breakdown,
             matched_skills=matched_skills,
             missing_skills=missing_skills,
+            matched_keywords=matched_keywords,
+            missing_keywords=missing_keywords,
             strengths=strengths,
             weaknesses=weaknesses,
             recommendations=recommendations,
@@ -169,6 +217,22 @@ class MatchingService:
         except json.JSONDecodeError:
             logger.warning("Stored job description parsed_json is invalid; reparsing text")
         return self.job_description_parser.parse(text)
+
+    def _extract_job_skills(
+        self,
+        job_data: dict[str, Any],
+        job_text: str,
+    ) -> tuple[list[str], list[str]]:
+        required_skills = self._normalize_list(job_data.get("required_skills"))
+        preferred_skills = self._normalize_list(job_data.get("preferred_skills"))
+        if required_skills or preferred_skills:
+            return required_skills, preferred_skills
+
+        reparsed = self.job_description_parser.parse(job_text)
+        return (
+            self._normalize_list(reparsed.get("required_skills")),
+            self._normalize_list(reparsed.get("preferred_skills")),
+        )
 
     def _score_skills(
         self,
@@ -194,7 +258,7 @@ class MatchingService:
             weighted_score += best_score * weight
             if best_score >= 0.72:
                 matched.append(job_skill)
-            elif weight >= 1.0:
+            else:
                 missing.append(job_skill)
 
         return self._dedupe(matched), self._dedupe(missing), self._clamp_score(
@@ -229,13 +293,54 @@ class MatchingService:
         level_score = 100 if resume_level >= required_level else 60 if resume_level else 0
         return self._clamp_score((semantic_score * 0.55) + (level_score * 0.45))
 
-    def _score_keywords(self, resume_text: str, job_keywords: list[str]) -> int:
-        keywords = self._dedupe(job_keywords)
+    def _score_keywords(self, resume_text: str, job_keywords: list[str]) -> tuple[list[str], list[str], int]:
+        keywords = self._normalize_keywords(job_keywords)
         if not keywords:
-            return 100
+            return [], [], 100
 
-        scores = [self._best_text_match(keyword, [resume_text]) for keyword in keywords]
-        return self._clamp_score((sum(scores) / len(scores)) * 100)
+        resume_tokens = set(self._keyword_tokens(resume_text))
+        resume_normalized_text = " ".join(self._keyword_tokens(resume_text))
+        matched = []
+        missing = []
+
+        for keyword in keywords:
+            keyword_tokens = self._keyword_tokens(keyword)
+            keyword_normalized = " ".join(keyword_tokens)
+            if keyword_tokens and (
+                keyword_normalized in resume_normalized_text
+                or all(token in resume_tokens for token in keyword_tokens)
+            ):
+                matched.append(keyword)
+            else:
+                missing.append(keyword)
+
+        score = self._clamp_score((len(matched) / len(keywords)) * 100)
+        return matched, missing, score
+
+    def _build_score_breakdown(
+        self,
+        *,
+        skill_match: int,
+        experience_match: int,
+        education_match: int,
+        keyword_match: int,
+    ) -> list[dict[str, float | int | str]]:
+        scores = {
+            "Skill Match": skill_match,
+            "Experience Match": experience_match,
+            "Education Match": education_match,
+            "Keyword Match": keyword_match,
+        }
+        return [
+            {
+                "label": label,
+                "score": score,
+                "weight": weight,
+                "contribution": round(score * weight, 2),
+            }
+            for label, weight in self.SCORE_WEIGHTS.items()
+            for score in [scores[label]]
+        ]
 
     def _best_text_match(self, target: str, candidates: list[str]) -> float:
         if not candidates:
@@ -331,6 +436,42 @@ class MatchingService:
 
     def _normalize_term(self, value: str) -> str:
         return re.sub(r"\s+", " ", value.strip().lower())
+
+    def _normalize_keywords(self, values: list[str]) -> list[str]:
+        normalized = []
+        seen = set()
+        for value in values:
+            cleaned = self._normalize_term(value)
+            if not cleaned:
+                continue
+            tokens = self._keyword_tokens(cleaned)
+            key = " ".join(tokens)
+            if not key or key in seen:
+                continue
+            seen.add(key)
+            normalized.append(value.strip())
+        return normalized
+
+    def _keyword_tokens(self, text: str) -> list[str]:
+        tokens = re.findall(r"[A-Za-z][A-Za-z0-9+#.-]*", text.lower())
+        return [
+            self._lemmatize_token(token)
+            for token in tokens
+            if token not in self.STOP_WORDS
+        ]
+
+    def _lemmatize_token(self, token: str) -> str:
+        if token in {"css", "aws"} or len(token) <= 3:
+            return token
+        if token.endswith("ies") and len(token) > 4:
+            return token[:-3] + "y"
+        if token.endswith("ing") and len(token) > 5:
+            return token[:-3]
+        if token.endswith("ed") and len(token) > 4:
+            return token[:-2]
+        if token.endswith("s") and not token.endswith("ss"):
+            return token[:-1]
+        return token
 
     def _extract_years(self, text: str) -> float:
         years = [

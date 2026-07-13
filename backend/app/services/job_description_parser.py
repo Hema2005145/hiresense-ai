@@ -4,9 +4,17 @@ import logging
 import re
 from typing import Any
 
-import spacy
+try:
+    import spacy
+except ImportError:  # pragma: no cover - exercised only when dependency is absent
+    spacy = None
 
 logger = logging.getLogger(__name__)
+
+
+class BlankNlp:
+    def __call__(self, text: str) -> Any:
+        return []
 
 
 class JobDescriptionParser:
@@ -133,6 +141,9 @@ class JobDescriptionParser:
         }
 
     def _load_spacy_model(self) -> Any:
+        if spacy is None:
+            logger.warning("spaCy unavailable; using lightweight blank NLP fallback")
+            return BlankNlp()
         try:
             return spacy.load("en_core_web_sm")
         except OSError:
@@ -154,16 +165,32 @@ class JobDescriptionParser:
             if not stripped:
                 continue
 
-            heading = self._normalize_section_heading(stripped)
+            heading, inline_value = self._split_inline_section(stripped)
             if heading:
                 current = heading
                 sections[current] = []
+                if inline_value:
+                    sections[current].append(inline_value)
                 continue
 
             if current:
                 sections[current].append(stripped)
 
         return {key: "\n".join(lines).strip() for key, lines in sections.items()}
+
+    def _split_inline_section(self, line: str) -> tuple[str | None, str]:
+        heading = self._normalize_section_heading(line)
+        if heading:
+            return heading, ""
+
+        match = re.match(r"^([^:]+):\s*(.+)$", line)
+        if not match:
+            return None, ""
+
+        heading = self._normalize_section_heading(match.group(1))
+        if not heading:
+            return None, ""
+        return heading, match.group(2).strip()
 
     def _extract_title(self, text: str, sections: dict[str, str]) -> str:
         title_match = re.search(

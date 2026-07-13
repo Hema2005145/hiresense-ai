@@ -92,3 +92,19 @@ Built NLP search for resumes."""
     assert "React" in result["skills"]
     assert "AWS" in result["skills"]
     assert "NLP" in result["skills"]
+
+
+def test_resume_parser_detects_inline_skill_heading() -> None:
+    parser = ResumeParser()
+    text = """Jane Doe
+jane@example.com
+
+Skills: Python, FastAPI, SQLAlchemy
+Education: B.S. Computer Science
+Experience: Backend Engineer building APIs"""
+
+    result = parser.parse(text)
+
+    assert result["skills"] == ["Python", "FastAPI", "SQLAlchemy"]
+    assert result["education"] == "B.S. Computer Science"
+    assert result["experience"] == "Backend Engineer building APIs"
