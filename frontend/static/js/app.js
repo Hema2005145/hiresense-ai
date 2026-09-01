@@ -12,6 +12,36 @@ let latestResumeId = null;
 let latestJobDescriptionId = null;
 
 /**
+ * Clear all stale analysis results from previous resume analyses.
+ * Called when a new resume is uploaded to prevent showing old data.
+ */
+function _clearAnalysisResults() {
+  // Hide match result box
+  const matchResult = document.getElementById("match-result");
+  if (matchResult) matchResult.style.display = "none";
+  const matchStatus = document.getElementById("match-status");
+  if (matchStatus) matchStatus.innerHTML = "";
+
+  // Hide ATS result box
+  const atsResult = document.getElementById("ats-result");
+  if (atsResult) atsResult.style.display = "none";
+  const atsStatus = document.getElementById("ats-status");
+  if (atsStatus) atsStatus.innerHTML = "";
+
+  // Hide ML prediction result box
+  const predictResult = document.getElementById("predict-result");
+  if (predictResult) predictResult.style.display = "none";
+  const predictStatus = document.getElementById("predict-status");
+  if (predictStatus) predictStatus.innerHTML = "";
+
+  // Hide RAG result box
+  const ragResult = document.getElementById("rag-result");
+  if (ragResult) ragResult.style.display = "none";
+  const ragStatus = document.getElementById("rag-status");
+  if (ragStatus) ragStatus.innerHTML = "";
+}
+
+/**
  * Thin fetch wrapper shared by every future frontend module.
  * Centralizes the base URL, JSON handling, and error-envelope
  * parsing (matching the {"error": {code, message, details}} shape
@@ -85,6 +115,8 @@ async function uploadResume(event) {
 
   status.innerHTML = '<div class="alert alert-info">Uploading…</div>';
   resultBox.style.display = "none";
+  // Clear any stale analysis results from previous resumes
+  _clearAnalysisResults();
 
   try {
     const response = await fetch(`${API_BASE_URL}/resumes/upload`, {
@@ -105,6 +137,7 @@ async function uploadResume(event) {
     }
 
     status.innerHTML = '<div class="alert alert-success">Upload completed successfully.</div>';
+    console.log("New resume uploaded, ID:", body.resume_id);
     latestResumeId = body.resume_id;
     updateMatchButtonState();
     const parsedData = body.parsed_data || {};
@@ -206,15 +239,15 @@ function formatParsedValue(value) {
 }
 
 function escapeHtml(value) {
-  return value.replace(/[&<>"']/g, (char) => {
-    const entities = {
-      "&": "&amp;",
-      "<": "&lt;",
-      ">": "&gt;",
-      '"': "&quot;",
-      "'": "&#039;",
-    };
-    return entities[char];
+  var entityMap = {
+    '&': '&',
+    '<': '<',
+    '>': '>',
+    '"': '"',
+    "'": '&#039;'
+  };
+  return value.replace(/[&<>"']/g, function(char) {
+    return entityMap[char];
   });
 }
 
@@ -235,6 +268,18 @@ document.addEventListener("DOMContentLoaded", () => {
   const predictButton = document.getElementById("predict-button");
   if (predictButton) {
     predictButton.addEventListener("click", predictShortlisting);
+  }
+  const ragQueryButton = document.getElementById("rag-query-button");
+  if (ragQueryButton) {
+    ragQueryButton.addEventListener("click", ragQuery);
+  }
+  const ragInterviewButton = document.getElementById("rag-interview-button");
+  if (ragInterviewButton) {
+    ragInterviewButton.addEventListener("click", ragGenerateInterviewQuestions);
+  }
+  const ragSummaryButton = document.getElementById("rag-summary-button");
+  if (ragSummaryButton) {
+    ragSummaryButton.addEventListener("click", ragGenerateSummary);
   }
 });
 
@@ -305,6 +350,9 @@ function updateMatchButtonState() {
   const matchButton = document.getElementById("match-button");
   const atsButton = document.getElementById("ats-button");
   const predictButton = document.getElementById("predict-button");
+  const ragQueryButton = document.getElementById("rag-query-button");
+  const ragInterviewButton = document.getElementById("rag-interview-button");
+  const ragSummaryButton = document.getElementById("rag-summary-button");
   const enabled = Boolean(latestResumeId && latestJobDescriptionId);
 
   if (matchButton) {
@@ -315,6 +363,15 @@ function updateMatchButtonState() {
   }
   if (predictButton) {
     predictButton.disabled = !enabled;
+  }
+  if (ragQueryButton) {
+    ragQueryButton.disabled = !enabled;
+  }
+  if (ragInterviewButton) {
+    ragInterviewButton.disabled = !enabled;
+  }
+  if (ragSummaryButton) {
+    ragSummaryButton.disabled = !enabled;
   }
 }
 
@@ -583,4 +640,116 @@ function renderPredictionResult(result) {
       <div class="progress-bar ${barColor}" style="width: ${percent}%">${percent}%</div>
     </div>
   `;
+}
+
+// ═══════════════════════════════════════════════════════════════════
+//  RAG (Retrieval-Augmented Generation) — AI Assistant
+// ═══════════════════════════════════════════════════════════════════
+
+async function ragQuery() {
+  const status = document.getElementById("rag-status");
+  const resultBox = document.getElementById("rag-result");
+  const answerEl = document.getElementById("rag-answer");
+  const questionInput = document.getElementById("rag-question");
+
+  if (!status || !resultBox || !answerEl || !questionInput) return;
+
+  if (!latestResumeId || !latestJobDescriptionId) {
+    status.innerHTML = '<div class="alert alert-warning">Upload both a resume and a job description first.</div>';
+    return;
+  }
+
+  const question = questionInput.value.trim();
+  if (!question) {
+    status.innerHTML = '<div class="alert alert-warning">Please enter a question.</div>';
+    return;
+  }
+
+  status.innerHTML = '<div class="alert alert-info">Retrieving context and generating answer...</div>';
+  resultBox.style.display = "none";
+
+  try {
+    const result = await apiRequest("/rag/query", {
+      method: "POST",
+      body: JSON.stringify({
+        resume_id: latestResumeId,
+        job_id: latestJobDescriptionId,
+        question: question,
+      }),
+    });
+    answerEl.textContent = result.answer || "No answer generated.";
+    status.innerHTML = '<div class="alert alert-success">Answer generated successfully.</div>';
+    resultBox.style.display = "block";
+  } catch (error) {
+    status.innerHTML = `<div class="alert alert-danger">${error.message}</div>`;
+    console.error("RAG query failed:", error);
+  }
+}
+
+async function ragGenerateInterviewQuestions() {
+  const status = document.getElementById("rag-status");
+  const resultBox = document.getElementById("rag-result");
+  const answerEl = document.getElementById("rag-answer");
+
+  if (!status || !resultBox || !answerEl) return;
+
+  if (!latestResumeId || !latestJobDescriptionId) {
+    status.innerHTML = '<div class="alert alert-warning">Upload both a resume and a job description first.</div>';
+    return;
+  }
+
+  status.innerHTML = '<div class="alert alert-info">Generating interview questions...</div>';
+  resultBox.style.display = "none";
+
+  try {
+    const result = await apiRequest("/rag/interview-questions", {
+      method: "POST",
+      body: JSON.stringify({
+        resume_id: latestResumeId,
+        job_id: latestJobDescriptionId,
+      }),
+    });
+    answerEl.innerHTML = result.questions
+      ? result.questions.replace(/\n/g, "<br />")
+      : "No questions generated.";
+    status.innerHTML = '<div class="alert alert-success">Interview questions generated successfully.</div>';
+    resultBox.style.display = "block";
+  } catch (error) {
+    status.innerHTML = `<div class="alert alert-danger">${error.message}</div>`;
+    console.error("RAG interview questions failed:", error);
+  }
+}
+
+async function ragGenerateSummary() {
+  const status = document.getElementById("rag-status");
+  const resultBox = document.getElementById("rag-result");
+  const answerEl = document.getElementById("rag-answer");
+
+  if (!status || !resultBox || !answerEl) return;
+
+  if (!latestResumeId || !latestJobDescriptionId) {
+    status.innerHTML = '<div class="alert alert-warning">Upload both a resume and a job description first.</div>';
+    return;
+  }
+
+  status.innerHTML = '<div class="alert alert-info">Generating candidate summary...</div>';
+  resultBox.style.display = "none";
+
+  try {
+    const result = await apiRequest("/rag/summary", {
+      method: "POST",
+      body: JSON.stringify({
+        resume_id: latestResumeId,
+        job_id: latestJobDescriptionId,
+      }),
+    });
+    answerEl.innerHTML = result.summary
+      ? result.summary.replace(/\n/g, "<br />")
+      : "No summary generated.";
+    status.innerHTML = '<div class="alert alert-success">Summary generated successfully.</div>';
+    resultBox.style.display = "block";
+  } catch (error) {
+    status.innerHTML = `<div class="alert alert-danger">${error.message}</div>`;
+    console.error("RAG summary failed:", error);
+  }
 }
