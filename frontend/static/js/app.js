@@ -651,6 +651,7 @@ async function ragQuery() {
   const resultBox = document.getElementById("rag-result");
   const answerEl = document.getElementById("rag-answer");
   const questionInput = document.getElementById("rag-question");
+  const ragQueryButton = document.getElementById("rag-query-button");
 
   if (!status || !resultBox || !answerEl || !questionInput) return;
 
@@ -665,8 +666,15 @@ async function ragQuery() {
     return;
   }
 
+  // Prevent duplicate clicks by disabling the button
+  if (ragQueryButton) ragQueryButton.disabled = true;
   status.innerHTML = '<div class="alert alert-info">Retrieving context and generating answer...</div>';
   resultBox.style.display = "none";
+
+  // Add a client-side timeout to avoid indefinite waiting
+  const controller = new AbortController();
+  const timeoutMs = 60000; // 60 seconds
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const result = await apiRequest("/rag/query", {
@@ -676,13 +684,21 @@ async function ragQuery() {
         job_id: latestJobDescriptionId,
         question: question,
       }),
+      signal: controller.signal,
     });
     answerEl.textContent = result.answer || "No answer generated.";
     status.innerHTML = '<div class="alert alert-success">Answer generated successfully.</div>';
     resultBox.style.display = "block";
   } catch (error) {
-    status.innerHTML = `<div class="alert alert-danger">${error.message}</div>`;
+    if (error.name === 'AbortError') {
+      status.innerHTML = `<div class="alert alert-danger">Request timed out after ${timeoutMs / 1000}s.</div>`;
+    } else {
+      status.innerHTML = `<div class="alert alert-danger">${error.message}</div>`;
+    }
     console.error("RAG query failed:", error);
+  } finally {
+    clearTimeout(timeoutId);
+    if (ragQueryButton) ragQueryButton.disabled = false;
   }
 }
 
