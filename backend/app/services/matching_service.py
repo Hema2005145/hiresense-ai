@@ -210,9 +210,22 @@ class MatchingService:
             return KeywordEmbeddingModel()
 
     def _load_job_description_data(self, parsed_json: str, text: str) -> dict[str, Any]:
+        """Load job description parsed data, but recover from stale/empty
+        parsed_json by reparsing the raw text when necessary.
+        """
         try:
             parsed = json.loads(parsed_json)
             if isinstance(parsed, dict):
+                # If the stored parsed JSON lacks skill sections it may be
+                # stale. Reparse the original text to recover required/pre-
+                # ferred skills when those fields are empty.
+                required = parsed.get("required_skills")
+                preferred = parsed.get("preferred_skills")
+                if (not required or len(required) == 0) and (not preferred or len(preferred) == 0):
+                    logger.info(
+                        "Stored job description parsed_json has empty skills; reparsing raw text"
+                    )
+                    return self.job_description_parser.parse(text)
                 return parsed
         except json.JSONDecodeError:
             logger.warning("Stored job description parsed_json is invalid; reparsing text")

@@ -63,22 +63,53 @@ class LLMProvider(ABC):
 
 
 class GeminiProvider(LLMProvider):
-    """Google Gemini implementation of LLMProvider."""
+    """Google Gemini implementation of LLMProvider.
+
+    This implementation supports either the legacy `google.generativeai`
+    package (import path `google.generativeai`) or the newer
+    `google-genai` package (import path `google.genai`). It prefers the
+    legacy package when present but falls back to the newer SDK and
+    adapts its call surface so the rest of the app can remain
+    provider-agnostic.
+    """
 
     def __init__(self, api_key: str, model_name: str) -> None:
         if not api_key:
             raise ExternalServiceError(
                 "Gemini API key is not configured. Set GEMINI_API_KEY in .env."
             )
-        # Imported lazily so that installing/importing the google
-        # SDK is only required when Gemini is the active provider —
-        # keeps import time fast for anyone running with a different
-        # provider configured.
-        import google.generativeai as genai
 
-        genai.configure(api_key=api_key)
-        self._genai = genai
+        # Try the legacy google.generativeai first (older import path),
+        # then fall back to the newer google.genai SDK. Record which
+        # style was loaded so generate() can adapt accordingly.
+        self._genai_style = None
         self._model_name = model_name
+        try:
+            # legacy package
+            import google.generativeai as genai  # type: ignore
+
+            genai.configure(api_key=api_key)
+            self._genai = genai
+            self._genai_style = "generativeai"
+        except Exception:
+            try:
+                # newer google-genai package
+                import google.genai as genai  # type: ignore
+
+                # Newer SDK may not use a global configure; clients are
+                # created per service. Keep the module and create a
+                # TextGenerationClient lazily in generate().
+                self._genai = genai
+                self._genai_style = "genai"
+                # attempt to create a client now if available
+                client_cls = getattr(genai, "TextGenerationClient", None)
+                self._genai_client = client_cls() if client_cls else None
+            except Exception as exc:  # noqa: BLE001
+                logger.exception("Failed to import any Gemini SDK")
+                raise ExternalServiceError(
+                    "Gemini SDK is not installed or failed to import. "
+                    "Install google-genai and set GEMINI_API_KEY in .env."
+                ) from exc
 
     def generate(
         self,
@@ -89,19 +120,102 @@ class GeminiProvider(LLMProvider):
         max_output_tokens: int = 1024,
     ) -> LLMResponse:
         try:
-            model = self._genai.GenerativeModel(
-                model_name=self._model_name,
-                system_instruction=system_prompt,
-            )
-            result = model.generate_content(
-                prompt,
-                generation_config=self._genai.types.GenerationConfig(
-                    temperature=temperature,
-                    max_output_tokens=max_output_tokens,
-                ),
-            )
+            if self._genai_style == "generativeai":
+                # Legacy google.generativeai API
+                model = self._genai.GenerativeModel(
+                    model_name=self._model_name,
+                    system_instruction=system_prompt,
+                )
+                result = model.generate_content(
+                    prompt,
+                    generation_config=self._genai.types.GenerationConfig(
+                        temperature=temperature,
+                        max_output_tokens=max_output_tokens,
+                    ),
+                )
+                text = result.text
+            else:
+                # Newer google.genai SDK — be permissive about available
+                # client methods/response shapes so this works across
+                # minor SDK versions.
+                client = getattr(self, "_genai_client", None) or getattr(
+                    self._genai, "TextGenerationClient", None
+                )
+                if callable(client):
+                    client = client()
+
+                if client is None:
+                    # As a last resort, try module-level helpers
+                    genai_module = self._genai
+                    # Build a single input that includes system_prompt
+                    input_text = (system_prompt + "\n\n" if system_prompt else "") + prompt
+
+                    # Try common call signatures in order
+                    if hasattr(genai_module, "generate"):
+                        response = genai_module.generate(
+                            model=self._model_name,
+                            input=input_text,
+                            temperature=temperature,
+                            max_output_tokens=max_output_tokens,
+                        )
+                    elif hasattr(genai_module, "TextGenerationClient"):
+                        client = genai_module.TextGenerationClient()
+                        if hasattr(client, "generate"):
+                            response = client.generate(
+                                model=self._model_name,
+                                input=input_text,
+                                temperature=temperature,
+                                max_output_tokens=max_output_tokens,
+                            )
+                        elif hasattr(client, "generate_text"):
+                            response = client.generate_text(
+                                model=self._model_name,
+                                input=input_text,
+                                temperature=temperature,
+                                max_output_tokens=max_output_tokens,
+                            )
+                        else:
+                            raise AttributeError("No supported generate() function on Gemini client")
+                    else:
+                        raise AttributeError("No supported Gemini client available")
+                else:
+                    # client is an instance created earlier
+                    input_text = (system_prompt + "\n\n" if system_prompt else "") + prompt
+                    if hasattr(client, "generate"):
+                        response = client.generate(
+                            model=self._model_name,
+                            input=input_text,
+                            temperature=temperature,
+                            max_output_tokens=max_output_tokens,
+                        )
+                    elif hasattr(client, "generate_text"):
+                        response = client.generate_text(
+                            model=self._model_name,
+                            input=input_text,
+                            temperature=temperature,
+                            max_output_tokens=max_output_tokens,
+                        )
+                    else:
+                        raise AttributeError("No supported generate() function on Gemini client instance")
+
+                # Extract text from several possible response shapes
+                text = ""
+                # response.candidates[0].content
+                if hasattr(response, "candidates"):
+                    candidates = getattr(response, "candidates")
+                    if isinstance(candidates, (list, tuple)) and candidates:
+                        first = candidates[0]
+                        text = getattr(first, "content", "") or getattr(first, "text", "")
+                # response.output_text / response.text / response.output
+                if not text and hasattr(response, "output_text"):
+                    text = getattr(response, "output_text")
+                if not text and hasattr(response, "text"):
+                    text = getattr(response, "text")
+                if not text and hasattr(response, "output"):
+                    text = getattr(response, "output")
+
             return LLMResponse(
-                text=result.text,
+                text=text or "",
                 model=self._model_name,
                 provider="gemini",
             )
