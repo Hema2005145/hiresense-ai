@@ -13,6 +13,9 @@ from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
+from pathlib import Path
+
+BASE_DIR = Path(__file__).resolve().parents[1]
 
 
 class Settings(BaseSettings):
@@ -28,10 +31,8 @@ class Settings(BaseSettings):
     only `.env.example` is checked into version control.
     """
 
-    from pathlib import Path
-    base_dir = Path(__file__).resolve().parents[1]
     model_config = SettingsConfigDict(
-        env_file=str(base_dir / ".env"),
+        env_file=str(BASE_DIR / ".env"),
         env_file_encoding="utf-8",
         case_sensitive=False,
         extra="ignore",
@@ -62,7 +63,7 @@ class Settings(BaseSettings):
     llm_provider: Literal["gemini", "openai", "claude"] = "gemini"
 
     gemini_api_key: str = ""
-    gemini_model_name: str = "gemini-1.5-flash"
+    gemini_model_name: str = "gemini-2.5-flash"
 
     openai_api_key: str = ""
     openai_model_name: str = "gpt-4o-mini"
