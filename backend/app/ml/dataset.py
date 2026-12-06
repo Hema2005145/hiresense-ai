@@ -95,6 +95,10 @@ class SyntheticDatasetProvider(DatasetProvider):
         if profile == "strong":
             ats_score = self._rng.randint(75, 100)
             skill_match = self._rng.randint(70, 100)
+            overall_assessment_score = self._rng.randint(75, 100)
+            assessment_skill_average = self._jitter_score(overall_assessment_score, 6)
+            assessment_skill_min = max(0, assessment_skill_average - self._rng.randint(0, 12))
+            assessment_skill_max = min(100, assessment_skill_average + self._rng.randint(0, 8))
             experience_match = self._rng.randint(70, 100)
             education_match = self._rng.randint(70, 100)
             keyword_match = self._rng.randint(70, 100)
@@ -105,6 +109,10 @@ class SyntheticDatasetProvider(DatasetProvider):
         elif profile == "moderate":
             ats_score = self._rng.randint(50, 79)
             skill_match = self._rng.randint(40, 74)
+            overall_assessment_score = self._rng.randint(50, 74)
+            assessment_skill_average = self._jitter_score(overall_assessment_score, 10)
+            assessment_skill_min = max(0, assessment_skill_average - self._rng.randint(5, 20))
+            assessment_skill_max = min(100, assessment_skill_average + self._rng.randint(5, 15))
             experience_match = self._rng.randint(40, 74)
             education_match = self._rng.randint(40, 74)
             keyword_match = self._rng.randint(40, 74)
@@ -115,6 +123,10 @@ class SyntheticDatasetProvider(DatasetProvider):
         else:  # weak
             ats_score = self._rng.randint(15, 54)
             skill_match = self._rng.randint(0, 44)
+            overall_assessment_score = self._rng.randint(10, 45)
+            assessment_skill_average = self._jitter_score(overall_assessment_score, 12)
+            assessment_skill_min = max(0, assessment_skill_average - self._rng.randint(0, 18))
+            assessment_skill_max = min(100, assessment_skill_average + self._rng.randint(0, 20))
             experience_match = self._rng.randint(0, 44)
             education_match = self._rng.randint(0, 44)
             keyword_match = self._rng.randint(0, 44)
@@ -126,6 +138,10 @@ class SyntheticDatasetProvider(DatasetProvider):
         return {
             "ats_score": ats_score,
             "skill_match": skill_match,
+            "overall_assessment_score": overall_assessment_score,
+            "assessment_skill_average": assessment_skill_average,
+            "assessment_skill_min": assessment_skill_min,
+            "assessment_skill_max": assessment_skill_max,
             "experience_match": experience_match,
             "education_match": education_match,
             "keyword_match": keyword_match,
@@ -138,8 +154,10 @@ class SyntheticDatasetProvider(DatasetProvider):
     def _compute_label(self, row: dict) -> int:
         """Compute the shortlisting label using a weighted scoring rule."""
         score = (
-            row["ats_score"] * 0.30
-            + row["skill_match"] * 0.25
+            row["ats_score"] * 0.25
+            + row["skill_match"] * 0.20
+            + row["overall_assessment_score"] * 0.15
+            + row["assessment_skill_min"] * 0.05
             + row["experience_match"] * 0.15
             + row["education_match"] * 0.10
             + row["keyword_match"] * 0.10
@@ -156,3 +174,7 @@ class SyntheticDatasetProvider(DatasetProvider):
 
         # Threshold tuned to produce ~40-50% shortlisted rate
         return 1 if score >= 62 else 0
+
+    def _jitter_score(self, base_score: int, spread: int) -> int:
+        """Create a nearby synthetic skill-level score for demo training data."""
+        return max(0, min(100, base_score + self._rng.randint(-spread, spread)))

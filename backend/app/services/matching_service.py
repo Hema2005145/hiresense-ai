@@ -28,8 +28,21 @@ class EmbeddingModel(Protocol):
 class SentenceTransformerEmbeddingModel:
     def __init__(self, model_name: str) -> None:
         from sentence_transformers import SentenceTransformer
-
-        self.model = SentenceTransformer(model_name)
+        import torch
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        try:
+            self.model = SentenceTransformer(
+                model_name,
+                device=device,
+                local_files_only=True,
+                model_kwargs={"low_cpu_mem_usage": False},
+            )
+        except Exception:
+            self.model = SentenceTransformer(
+                model_name,
+                device=device,
+                local_files_only=True,
+            )
 
     def encode(self, texts: list[str]) -> list[list[float]]:
         embeddings = self.model.encode(texts, normalize_embeddings=True)

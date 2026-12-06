@@ -68,3 +68,41 @@ LLM_PROVIDER=gemini   # or: openai | claude
 
 This project is built incrementally, module by module. See the full
 roadmap table in `docs/architecture.md` (Phase 1 deliverable).
+
+## ML Model Comparison
+
+The backend retains its original Random Forest prediction behavior when
+`model_name` is omitted from `POST /api/v1/predict`. Select one of
+`random_forest`, `xgboost`, `lightgbm`, `catboost`, or `svm` to use the
+separately trained comparison models. Set `include_explanation` to `true`
+to include a candidate-level SHAP explanation.
+
+From `backend/`, train all models and create the comparison artifacts:
+
+```bash
+python -m app.ml.model_comparison
+```
+
+The experiment uses one stratified 80/20 split (seed 42) for all models,
+training-only randomized hyperparameter search and stratified
+cross-validation, median imputation fitted within each training fold, and
+standard scaling for SVM. Results, the comparison CSV, serialized models and
+preprocessors, and charts are written under `backend/data/ml_comparison/`.
+The comparison APIs are `GET /api/v1/models`,
+`GET /api/v1/models/comparison`, and
+`GET /api/v1/models/comparison/export`.
+
+Every dashboard prediction requests an individual positive-class SHAP
+explanation from the exact selected classifier. The response includes the
+resume ID and parsed name, model probability baseline and output, each
+engineered feature's value and contribution, a generated waterfall PNG data
+URI, and a concise contribution-based summary. Tree classifiers use
+probability-scale TreeSHAP; SVM uses probability-scale KernelSHAP with the
+saved training background. The dashboard refreshes the explanation when a
+different model is selected and clears it when a new resume is uploaded.
+
+The default provider is the project's existing synthetic dataset and its
+hand-authored labeling rule. The generated scores are useful for validating
+the pipeline only; they do not establish real-world recruitment accuracy.
+For research claims, supply an appropriately governed, representative
+real-world `DatasetProvider` and report its provenance and limitations.

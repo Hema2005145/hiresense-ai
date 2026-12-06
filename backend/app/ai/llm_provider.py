@@ -125,13 +125,22 @@ class GeminiProvider(LLMProvider):
 
             def _call_genai_models():
                 logger.info("[RAG DEBUG] Gemini (genai) API call starting (client.models)")
+                # Configure thinking_budget=0 for Gemini 2.5 thinking models so that
+                # reasoning tokens do not exhaust the max_output_tokens budget and truncate output.
+                config_kwargs = {
+                    "temperature": temperature,
+                    "max_output_tokens": max_output_tokens,
+                }
+                try:
+                    if hasattr(self._genai.types, "ThinkingConfig"):
+                        config_kwargs["thinking_config"] = self._genai.types.ThinkingConfig(thinking_budget=0)
+                except Exception:
+                    pass
+
                 return self._genai_client.models.generate_content(
                     model=self._model_name,
                     contents=input_text,
-                    config=self._genai.types.GenerateContentConfig(
-                        temperature=temperature,
-                        max_output_tokens=max_output_tokens,
-                    ),
+                    config=self._genai.types.GenerateContentConfig(**config_kwargs),
                 )
 
             with concurrent.futures.ThreadPoolExecutor(max_workers=1) as _executor:

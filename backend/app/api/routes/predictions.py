@@ -12,10 +12,19 @@ from __future__ import annotations
 import logging
 
 from fastapi import APIRouter, Depends
+from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
+from app.core.exceptions import ModelNotTrainedError
 from app.db.session import get_db
 from app.dependencies import get_settings
+from app.ml.model_comparison import (
+    ARTIFACT_DIR,
+    MODEL_LABELS,
+    MODEL_NAMES,
+    load_comparison_results,
+)
+from app.ml.model import MODEL_PATH
 from app.repositories.job_description_repository import JobDescriptionRepository
 from app.repositories.resume_repository import ResumeRepository
 from app.schemas.prediction import PredictionRequest, PredictionResponse
@@ -25,6 +34,48 @@ from app.services.resume_parser import ResumeParser
 
 router = APIRouter(tags=["predictions"])
 logger = logging.getLogger(__name__)
+
+
+@router.get("/models")
+def list_prediction_models() -> dict:
+    """List supported models and whether each has a trained artifact."""
+    model_dir = ARTIFACT_DIR / "models"
+    return {
+        "legacy_random_forest_available": MODEL_PATH.is_file(),
+        "models": [
+            {
+                "name": name,
+                "label": MODEL_LABELS[name],
+                "available": (model_dir / f"{name}.joblib").is_file(),
+            }
+            for name in MODEL_NAMES
+        ]
+    }
+
+
+@router.get("/models/comparison")
+def get_model_comparison() -> dict:
+    """Return holdout evaluation, cross-validation, and chart data."""
+    try:
+        return load_comparison_results()
+    except FileNotFoundError as exc:
+        raise ModelNotTrainedError(str(exc)) from exc
+
+
+@router.get("/models/comparison/export")
+def export_model_comparison() -> FileResponse:
+    """Download the structured metric comparison as CSV."""
+    path = ARTIFACT_DIR / "comparison.csv"
+    if not path.is_file():
+        raise ModelNotTrainedError(
+            "Model comparison export is unavailable. "
+            "Run `python -m app.ml.model_comparison` first."
+        )
+    return FileResponse(
+        path=path,
+        media_type="text/csv",
+        filename="hiresense_model_comparison.csv",
+    )
 
 
 @router.post("/predict", response_model=PredictionResponse)
@@ -70,4 +121,13 @@ def predict_shortlisting(
 
     # Run prediction
     prediction_service = PredictionService()
-    return prediction_service.predict(resume_data, ats_dict)
+    return prediction_service.predict(
+        resume_data,
+        ats_dict,
+        assessment_score=payload.assessment_score,
+        assessment_skill_scores=payload.assessment_skill_scores,
+        model_name=payload.model_name,
+        include_explanation=payload.include_explanation,
+        candidate_id=str(payload.resume_id),
+        candidate_name=resume_data.get("name") or getattr(resume, "filename", None) or "Candidate",
+    )

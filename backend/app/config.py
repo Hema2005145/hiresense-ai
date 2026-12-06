@@ -9,9 +9,9 @@ makes every tunable value discoverable in one place.
 """
 
 from functools import lru_cache
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pathlib import Path
 
@@ -43,6 +43,19 @@ class Settings(BaseSettings):
     app_version: str = "0.1.0"
     environment: Literal["local", "development", "production", "test"] = "local"
     debug: bool = True
+
+    @field_validator("debug", mode="before")
+    @classmethod
+    def parse_debug(cls, v: Any) -> bool:
+        if isinstance(v, bool):
+            return v
+        if isinstance(v, str):
+            val = v.strip().lower()
+            if val in ("true", "1", "yes", "t", "on", "debug"):
+                return True
+            if val in ("false", "0", "no", "f", "off", "release", "production", "prod"):
+                return False
+        return True
 
     # --- API ---
     api_v1_prefix: str = "/api/v1"

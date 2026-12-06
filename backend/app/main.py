@@ -27,6 +27,7 @@ from app.api.routes.matches import router as matches_router
 from app.api.routes.ats import router as ats_router
 from app.api.routes.predictions import router as predictions_router
 from app.api.routes.rag import router as rag_router
+from app.api.routes.assessment import router as assessment_router
 from app.config import get_settings
 from app.core.exceptions import HireSenseError
 from app.core.logging_config import configure_logging
@@ -167,6 +168,7 @@ def register_routers(app: FastAPI, api_prefix: str) -> None:
     app.include_router(ats_router, prefix=api_prefix)
     app.include_router(predictions_router, prefix=api_prefix)
     app.include_router(rag_router, prefix=api_prefix)
+    app.include_router(assessment_router, prefix=api_prefix)
 
 
 def mount_static_frontend(app: FastAPI) -> None:

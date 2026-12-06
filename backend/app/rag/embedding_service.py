@@ -114,8 +114,19 @@ class EmbeddingService:
         try:
             from sentence_transformers import SentenceTransformer
 
-            logger.info("[RAG DEBUG] Loading embedding model: %s", self._model_name)
-            self._model = SentenceTransformer(self._model_name)
+            import torch
+            device = "cuda" if torch.cuda.is_available() else "cpu"
+            logger.info("[RAG DEBUG] Loading embedding model: %s on %s", self._model_name, device)
+            try:
+                self._model = SentenceTransformer(
+                    self._model_name,
+                    device=device,
+                    model_kwargs={"low_cpu_mem_usage": False},
+                )
+            except Exception:
+                # Fallback to standard initialization if custom model_kwargs are not accepted
+                self._model = SentenceTransformer(self._model_name, device=device)
+
             self._model_loaded = True
             logger.info(
                 "[RAG DEBUG] Embedding model loaded (dim=%d)",

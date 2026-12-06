@@ -1,0 +1,773 @@
+{
+  "experiment": {
+    "random_state": 42,
+    "test_size": 0.2,
+    "train_samples": 400,
+    "test_samples": 100,
+    "n_features": 13,
+    "feature_columns": [
+      "ats_score",
+      "skill_match",
+      "experience_match",
+      "education_match",
+      "keyword_match",
+      "completeness",
+      "num_projects",
+      "num_skills",
+      "has_certifications",
+      "overall_assessment_score",
+      "assessment_skill_average",
+      "assessment_skill_min",
+      "assessment_skill_max"
+    ],
+    "positive_label": 1,
+    "tuning": {
+      "method": "RandomizedSearchCV",
+      "iterations": 2,
+      "scoring": "f1",
+      "cv_folds": 3,
+      "seed": 42,
+      "search_scope": "training partition only"
+    },
+    "dataset_provider": "SyntheticDatasetProvider",
+    "synthetic_data_limitation": "Synthetic labels are generated from a hand-authored scoring rule; these results do not establish real-world recruitment accuracy."
+  },
+  "models": {
+    "random_forest": {
+      "accuracy": 0.94,
+      "precision": 0.9117647058823529,
+      "recall": 1.0,
+      "f1_score": 0.9538461538461539,
+      "roc_auc": 0.9902376910016978,
+      "brier_score": 0.03928177777777778,
+      "confusion_matrix": [
+        [
+          32,
+          6
+        ],
+        [
+          0,
+          62
+        ]
+      ],
+      "roc_curve": {
+        "false_positive_rate": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.02631578947368421,
+          0.05263157894736842,
+          0.05263157894736842,
+          0.10526315789473684,
+          0.10526315789473684,
+          0.13157894736842105,
+          0.18421052631578946,
+          1.0
+        ],
+        "true_positive_rate": [
+          0.0,
+          0.5161290322580645,
+          0.532258064516129,
+          0.6290322580645161,
+          0.6612903225806451,
+          0.7258064516129032,
+          0.8387096774193549,
+          0.8548387096774194,
+          0.8548387096774194,
+          0.967741935483871,
+          0.967741935483871,
+          0.9838709677419355,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "thresholds": [
+          null,
+          1.0,
+          0.9933333333333333,
+          0.98,
+          0.9733333333333334,
+          0.96,
+          0.8866666666666667,
+          0.8733333333333333,
+          0.86,
+          0.7666666666666667,
+          0.74,
+          0.7333333333333333,
+          0.72,
+          0.05333333333333334,
+          0.0
+        ]
+      },
+      "test_samples": 100,
+      "cross_validation": {
+        "accuracy": {
+          "mean": 0.9600680806493846,
+          "std": 0.019499231703324526
+        },
+        "precision": {
+          "mean": 0.9403009279673888,
+          "std": 0.027310352194649307
+        },
+        "recall": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "f1": {
+          "mean": 0.9690259816501451,
+          "std": 0.014640920014616128
+        },
+        "roc_auc": {
+          "mean": 0.9910492472040241,
+          "std": 0.00579280247430738
+        }
+      },
+      "best_parameters": {
+        "classifier__n_estimators": 150,
+        "classifier__max_depth": null
+      },
+      "best_training_cv_f1": 0.9690259816501451,
+      "model_file": "models/random_forest.joblib",
+      "preprocessor_file": "models/random_forest_preprocessor.joblib",
+      "shap_feature_importance": [
+        {
+          "feature": "keyword_match",
+          "mean_absolute_shap": 0.07612152587096896
+        },
+        {
+          "feature": "skill_match",
+          "mean_absolute_shap": 0.06911207333909808
+        },
+        {
+          "feature": "overall_assessment_score",
+          "mean_absolute_shap": 0.06871445462258818
+        },
+        {
+          "feature": "experience_match",
+          "mean_absolute_shap": 0.06479626416920292
+        },
+        {
+          "feature": "education_match",
+          "mean_absolute_shap": 0.04722024720362606
+        },
+        {
+          "feature": "ats_score",
+          "mean_absolute_shap": 0.042074080524511365
+        },
+        {
+          "feature": "num_skills",
+          "mean_absolute_shap": 0.03369593726636413
+        },
+        {
+          "feature": "assessment_skill_max",
+          "mean_absolute_shap": 0.026054992681991275
+        },
+        {
+          "feature": "assessment_skill_average",
+          "mean_absolute_shap": 0.02550335012799769
+        },
+        {
+          "feature": "num_projects",
+          "mean_absolute_shap": 0.02415292098592909
+        },
+        {
+          "feature": "assessment_skill_min",
+          "mean_absolute_shap": 0.019102643512396756
+        },
+        {
+          "feature": "completeness",
+          "mean_absolute_shap": 0.016173167075983656
+        },
+        {
+          "feature": "has_certifications",
+          "mean_absolute_shap": 0.008985452538132451
+        }
+      ]
+    },
+    "xgboost": {
+      "accuracy": 0.95,
+      "precision": 0.9384615384615385,
+      "recall": 0.9838709677419355,
+      "f1_score": 0.9606299212598425,
+      "roc_auc": 0.987478777589134,
+      "brier_score": 0.03653865065744685,
+      "confusion_matrix": [
+        [
+          34,
+          4
+        ],
+        [
+          1,
+          61
+        ]
+      ],
+      "roc_curve": {
+        "false_positive_rate": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.02631578947368421,
+          0.02631578947368421,
+          0.05263157894736842,
+          0.05263157894736842,
+          0.07894736842105263,
+          0.07894736842105263,
+          0.10526315789473684,
+          0.10526315789473684,
+          0.21052631578947367,
+          0.34210526315789475,
+          0.42105263157894735,
+          0.4473684210526316,
+          1.0
+        ],
+        "true_positive_rate": [
+          0.0,
+          0.3548387096774194,
+          0.4838709677419355,
+          0.5161290322580645,
+          0.7903225806451613,
+          0.7903225806451613,
+          0.8548387096774194,
+          0.8548387096774194,
+          0.9032258064516129,
+          0.9193548387096774,
+          0.967741935483871,
+          0.967741935483871,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "thresholds": [
+          null,
+          0.995945155620575,
+          0.9954415559768677,
+          0.9951971173286438,
+          0.9677330255508423,
+          0.9612635970115662,
+          0.9341738820075989,
+          0.9186187982559204,
+          0.8783034682273865,
+          0.8746168613433838,
+          0.7975189089775085,
+          0.5701995491981506,
+          0.4922611117362976,
+          0.006682230159640312,
+          0.00641899136826396,
+          0.003850967390462756,
+          0.003841828554868698,
+          0.003690064651891589
+        ]
+      },
+      "test_samples": 100,
+      "cross_validation": {
+        "accuracy": {
+          "mean": 0.9650619085025998,
+          "std": 0.01751036880056459
+        },
+        "precision": {
+          "mean": 0.9536188813937764,
+          "std": 0.015970460286625333
+        },
+        "recall": {
+          "mean": 0.9919678714859438,
+          "std": 0.011359145079301953
+        },
+        "f1": {
+          "mean": 0.9724085417747865,
+          "std": 0.013765779619891953
+        },
+        "roc_auc": {
+          "mean": 0.9887804109791629,
+          "std": 0.011329247389603617
+        }
+      },
+      "best_parameters": {
+        "classifier__n_estimators": 120,
+        "classifier__max_depth": 3,
+        "classifier__learning_rate": 0.05
+      },
+      "best_training_cv_f1": 0.9724085417747865,
+      "model_file": "models/xgboost.joblib",
+      "preprocessor_file": "models/xgboost_preprocessor.joblib",
+      "shap_feature_importance": [
+        {
+          "feature": "keyword_match",
+          "mean_absolute_shap": 0.08432002982237101
+        },
+        {
+          "feature": "skill_match",
+          "mean_absolute_shap": 0.07125875983164551
+        },
+        {
+          "feature": "overall_assessment_score",
+          "mean_absolute_shap": 0.062302329958927
+        },
+        {
+          "feature": "num_skills",
+          "mean_absolute_shap": 0.059597885935914946
+        },
+        {
+          "feature": "ats_score",
+          "mean_absolute_shap": 0.0510157245972719
+        },
+        {
+          "feature": "num_projects",
+          "mean_absolute_shap": 0.050112431680194164
+        },
+        {
+          "feature": "education_match",
+          "mean_absolute_shap": 0.039099507741378006
+        },
+        {
+          "feature": "experience_match",
+          "mean_absolute_shap": 0.03754121560023269
+        },
+        {
+          "feature": "assessment_skill_max",
+          "mean_absolute_shap": 0.02707322750855241
+        },
+        {
+          "feature": "assessment_skill_min",
+          "mean_absolute_shap": 0.023444237449662876
+        },
+        {
+          "feature": "has_certifications",
+          "mean_absolute_shap": 0.01833958997777969
+        },
+        {
+          "feature": "completeness",
+          "mean_absolute_shap": 0.014991691538998495
+        },
+        {
+          "feature": "assessment_skill_average",
+          "mean_absolute_shap": 0.0009579665586441956
+        }
+      ]
+    },
+    "lightgbm": {
+      "accuracy": 0.95,
+      "precision": 0.9384615384615385,
+      "recall": 0.9838709677419355,
+      "f1_score": 0.9606299212598425,
+      "roc_auc": 0.9902376910016978,
+      "brier_score": 0.03952685990724543,
+      "confusion_matrix": [
+        [
+          34,
+          4
+        ],
+        [
+          1,
+          61
+        ]
+      ],
+      "roc_curve": {
+        "false_positive_rate": [
+          0.0,
+          0.0,
+          0.0,
+          0.02631578947368421,
+          0.02631578947368421,
+          0.07894736842105263,
+          0.07894736842105263,
+          0.10526315789473684,
+          0.10526315789473684,
+          1.0
+        ],
+        "true_positive_rate": [
+          0.0,
+          0.016129032258064516,
+          0.8387096774193549,
+          0.8387096774193549,
+          0.9032258064516129,
+          0.9032258064516129,
+          0.9838709677419355,
+          0.9838709677419355,
+          1.0,
+          1.0
+        ],
+        "thresholds": [
+          null,
+          0.9998548550701757,
+          0.9916366337491065,
+          0.988653322813608,
+          0.9762922041874283,
+          0.9582615294513394,
+          0.743805592785097,
+          0.6807181967636231,
+          0.303016067585224,
+          0.00015238158507111
+        ]
+      },
+      "test_samples": 100,
+      "cross_validation": {
+        "accuracy": {
+          "mean": 0.9625369393633337,
+          "std": 0.012118148808958729
+        },
+        "precision": {
+          "mean": 0.9499585457861791,
+          "std": 0.01375652292535433
+        },
+        "recall": {
+          "mean": 0.9919188950925654,
+          "std": 0.005714518903035022
+        },
+        "f1": {
+          "mean": 0.9704575761449866,
+          "std": 0.00946908391889918
+        },
+        "roc_auc": {
+          "mean": 0.9917113504232137,
+          "std": 0.009006158044404737
+        }
+      },
+      "best_parameters": {
+        "classifier__num_leaves": 31,
+        "classifier__n_estimators": 80,
+        "classifier__learning_rate": 0.1
+      },
+      "best_training_cv_f1": 0.9704575761449866,
+      "model_file": "models/lightgbm.joblib",
+      "preprocessor_file": "models/lightgbm_preprocessor.joblib",
+      "shap_feature_importance": [
+        {
+          "feature": "skill_match",
+          "mean_absolute_shap": 0.0950744952711743
+        },
+        {
+          "feature": "keyword_match",
+          "mean_absolute_shap": 0.0857312316307956
+        },
+        {
+          "feature": "num_skills",
+          "mean_absolute_shap": 0.059760936440517026
+        },
+        {
+          "feature": "overall_assessment_score",
+          "mean_absolute_shap": 0.055662708727203435
+        },
+        {
+          "feature": "num_projects",
+          "mean_absolute_shap": 0.04563727519243996
+        },
+        {
+          "feature": "ats_score",
+          "mean_absolute_shap": 0.04520102671163714
+        },
+        {
+          "feature": "experience_match",
+          "mean_absolute_shap": 0.04395893735183215
+        },
+        {
+          "feature": "education_match",
+          "mean_absolute_shap": 0.03652396382864801
+        },
+        {
+          "feature": "assessment_skill_min",
+          "mean_absolute_shap": 0.023871800011855335
+        },
+        {
+          "feature": "has_certifications",
+          "mean_absolute_shap": 0.0188903378316477
+        },
+        {
+          "feature": "assessment_skill_max",
+          "mean_absolute_shap": 0.017290465671670422
+        },
+        {
+          "feature": "completeness",
+          "mean_absolute_shap": 0.013128001453383173
+        },
+        {
+          "feature": "assessment_skill_average",
+          "mean_absolute_shap": 0.0051227366524011185
+        }
+      ]
+    },
+    "catboost": {
+      "accuracy": 0.95,
+      "precision": 0.9253731343283582,
+      "recall": 1.0,
+      "f1_score": 0.9612403100775194,
+      "roc_auc": 0.9919354838709677,
+      "brier_score": 0.03493144272124646,
+      "confusion_matrix": [
+        [
+          33,
+          5
+        ],
+        [
+          0,
+          62
+        ]
+      ],
+      "roc_curve": {
+        "false_positive_rate": [
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.0,
+          0.05263157894736842,
+          0.05263157894736842,
+          0.07894736842105263,
+          0.07894736842105263,
+          0.10526315789473684,
+          0.10526315789473684,
+          0.6842105263157895,
+          0.7368421052631579,
+          1.0
+        ],
+        "true_positive_rate": [
+          0.0,
+          0.016129032258064516,
+          0.16129032258064516,
+          0.1935483870967742,
+          0.8870967741935484,
+          0.8870967741935484,
+          0.9516129032258065,
+          0.9516129032258065,
+          0.967741935483871,
+          0.967741935483871,
+          1.0,
+          1.0,
+          1.0,
+          1.0
+        ],
+        "thresholds": [
+          null,
+          0.9939360835303958,
+          0.9936302422075206,
+          0.9936045998857137,
+          0.8739365773960737,
+          0.8414707316808868,
+          0.7961429903362208,
+          0.7913983323956219,
+          0.7308639005747822,
+          0.6769801364764678,
+          0.5878597071286905,
+          0.004701196988333048,
+          0.004691796198277144,
+          0.004262937797211943
+        ]
+      },
+      "test_samples": 100,
+      "cross_validation": {
+        "accuracy": {
+          "mean": 0.9675494706916545,
+          "std": 0.013992424615556932
+        },
+        "precision": {
+          "mean": 0.9538801144136301,
+          "std": 0.015601041818863173
+        },
+        "recall": {
+          "mean": 0.9959839357429718,
+          "std": 0.005679572539651002
+        },
+        "f1": {
+          "mean": 0.9744495921130506,
+          "std": 0.010879371141366709
+        },
+        "roc_auc": {
+          "mean": 0.9927322489383646,
+          "std": 0.007406046214907867
+        }
+      },
+      "best_parameters": {
+        "classifier__learning_rate": 0.1,
+        "classifier__iterations": 80,
+        "classifier__depth": 4
+      },
+      "best_training_cv_f1": 0.9744495921130506,
+      "model_file": "models/catboost.joblib",
+      "preprocessor_file": "models/catboost_preprocessor.joblib",
+      "shap_feature_importance": [
+        {
+          "feature": "keyword_match",
+          "mean_absolute_shap": 0.09397404237180451
+        },
+        {
+          "feature": "skill_match",
+          "mean_absolute_shap": 0.07292010345642189
+        },
+        {
+          "feature": "num_projects",
+          "mean_absolute_shap": 0.05549798656949752
+        },
+        {
+          "feature": "ats_score",
+          "mean_absolute_shap": 0.04897529681065318
+        },
+        {
+          "feature": "experience_match",
+          "mean_absolute_shap": 0.04881654280561415
+        },
+        {
+          "feature": "num_skills",
+          "mean_absolute_shap": 0.045386621173742814
+        },
+        {
+          "feature": "education_match",
+          "mean_absolute_shap": 0.04373483484795578
+        },
+        {
+          "feature": "has_certifications",
+          "mean_absolute_shap": 0.028764041523204237
+        },
+        {
+          "feature": "assessment_skill_average",
+          "mean_absolute_shap": 0.0218659275217936
+        },
+        {
+          "feature": "assessment_skill_max",
+          "mean_absolute_shap": 0.020180949074262204
+        },
+        {
+          "feature": "overall_assessment_score",
+          "mean_absolute_shap": 0.018293478699351787
+        },
+        {
+          "feature": "completeness",
+          "mean_absolute_shap": 0.015799474089620485
+        },
+        {
+          "feature": "assessment_skill_min",
+          "mean_absolute_shap": 0.015259500960645801
+        }
+      ]
+    },
+    "svm": {
+      "accuracy": 0.94,
+      "precision": 0.9117647058823529,
+      "recall": 1.0,
+      "f1_score": 0.9538461538461539,
+      "roc_auc": 1.0,
+      "brier_score": 0.02200871147471441,
+      "confusion_matrix": [
+        [
+          32,
+          6
+        ],
+        [
+          0,
+          62
+        ]
+      ],
+      "roc_curve": {
+        "false_positive_rate": [
+          0.0,
+          0.0,
+          0.0,
+          1.0
+        ],
+        "true_positive_rate": [
+          0.0,
+          0.016129032258064516,
+          1.0,
+          1.0
+        ],
+        "thresholds": [
+          null,
+          0.9999995980650207,
+          0.9021830823354055,
+          3.0405694642316752e-05
+        ]
+      },
+      "test_samples": 100,
+      "cross_validation": {
+        "accuracy": {
+          "mean": 0.9550555493210638,
+          "std": 0.018211442226622885
+        },
+        "precision": {
+          "mean": 0.9331546883531137,
+          "std": 0.02553175577643775
+        },
+        "recall": {
+          "mean": 1.0,
+          "std": 0.0
+        },
+        "f1": {
+          "mean": 0.9652412119283028,
+          "std": 0.013662110356022456
+        },
+        "roc_auc": {
+          "mean": 0.9969098392613976,
+          "std": 0.001701348102257282
+        }
+      },
+      "best_parameters": {
+        "classifier__gamma": "scale",
+        "classifier__C": 0.5
+      },
+      "best_training_cv_f1": 0.9652412119283028,
+      "model_file": "models/svm.joblib",
+      "preprocessor_file": "models/svm_preprocessor.joblib",
+      "shap_feature_importance": [
+        {
+          "feature": "keyword_match",
+          "mean_absolute_shap": 0.0728798064519976
+        },
+        {
+          "feature": "skill_match",
+          "mean_absolute_shap": 0.06370424292465056
+        },
+        {
+          "feature": "experience_match",
+          "mean_absolute_shap": 0.05458064603972763
+        },
+        {
+          "feature": "ats_score",
+          "mean_absolute_shap": 0.05405860380532156
+        },
+        {
+          "feature": "education_match",
+          "mean_absolute_shap": 0.050262315458062506
+        },
+        {
+          "feature": "num_projects",
+          "mean_absolute_shap": 0.04381773775908772
+        },
+        {
+          "feature": "num_skills",
+          "mean_absolute_shap": 0.04291489928865195
+        },
+        {
+          "feature": "has_certifications",
+          "mean_absolute_shap": 0.036966244077317446
+        },
+        {
+          "feature": "overall_assessment_score",
+          "mean_absolute_shap": 0.030825951846771785
+        },
+        {
+          "feature": "assessment_skill_max",
+          "mean_absolute_shap": 0.02900613407351893
+        },
+        {
+          "feature": "completeness",
+          "mean_absolute_shap": 0.022265676004490163
+        },
+        {
+          "feature": "assessment_skill_min",
+          "mean_absolute_shap": 0.01728034995267117
+        },
+        {
+          "feature": "assessment_skill_average",
+          "mean_absolute_shap": 0.016977662438526192
+        }
+      ]
+    }
+  }
+}

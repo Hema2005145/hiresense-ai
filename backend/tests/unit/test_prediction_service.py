@@ -92,7 +92,7 @@ class TestFeatureExtractor:
         df = extractor.transform_single(resume_data, ats_result)
 
         assert list(df.columns) == FeatureExtractor.FEATURE_COLUMNS
-        assert df.shape == (1, 9)
+        assert df.shape == (1, 13)
 
     def test_transform_single_extracts_values_correctly(self) -> None:
         extractor = FeatureExtractor()
@@ -110,7 +110,12 @@ class TestFeatureExtractor:
             completeness=88,
         )
 
-        df = extractor.transform_single(resume_data, ats_result)
+        df = extractor.transform_single(
+            resume_data,
+            ats_result,
+            assessment_score=82,
+            assessment_skill_scores={"Python": 100, "SQL": 50, "FastAPI": 75},
+        )
 
         assert df["ats_score"].iloc[0] == 85.0
         assert df["skill_match"].iloc[0] == 90.0
@@ -121,6 +126,10 @@ class TestFeatureExtractor:
         assert df["num_projects"].iloc[0] == 2.0
         assert df["num_skills"].iloc[0] == 2.0
         assert df["has_certifications"].iloc[0] == 0.0
+        assert df["overall_assessment_score"].iloc[0] == 82.0
+        assert df["assessment_skill_average"].iloc[0] == 75.0
+        assert df["assessment_skill_min"].iloc[0] == 50.0
+        assert df["assessment_skill_max"].iloc[0] == 100.0
 
     def test_transform_batch_returns_correct_shape(self) -> None:
         extractor = FeatureExtractor()
@@ -129,7 +138,7 @@ class TestFeatureExtractor:
 
         df = extractor.transform(resumes, ats_results)
 
-        assert df.shape == (5, 9)
+        assert df.shape == (5, 13)
         assert list(df.columns) == FeatureExtractor.FEATURE_COLUMNS
 
     def test_transform_batch_raises_on_mismatched_lengths(self) -> None:
@@ -195,7 +204,7 @@ class TestModelTraining:
         assert "recall" in metrics
         assert "f1_score" in metrics
         assert "roc_auc" in metrics
-        assert metrics["n_features"] == 9
+        assert metrics["n_features"] == 13
         assert metrics["train_samples"] > 0
         assert metrics["test_samples"] > 0
 
@@ -225,6 +234,10 @@ class TestModelTraining:
                 "num_projects": 5.0,
                 "num_skills": 15.0,
                 "has_certifications": 1.0,
+                "overall_assessment_score": 95.0,
+                "assessment_skill_average": 95.0,
+                "assessment_skill_min": 90.0,
+                "assessment_skill_max": 100.0,
             }]
         )
         pred = model.predict(strong_features)[0]
@@ -258,6 +271,10 @@ class TestModelTraining:
                 "num_projects": 0.0,
                 "num_skills": 2.0,
                 "has_certifications": 0.0,
+                "overall_assessment_score": 15.0,
+                "assessment_skill_average": 15.0,
+                "assessment_skill_min": 5.0,
+                "assessment_skill_max": 30.0,
             }]
         )
         proba = model.predict_proba(weak_features)[0, 1]
@@ -291,7 +308,12 @@ class TestPredictionService:
         resume_data = _make_resume_data()
         ats_result = _make_ats_result(ats_score=90)
 
-        response = service.predict(resume_data, ats_result)
+        response = service.predict(
+            resume_data,
+            ats_result,
+            assessment_score=88,
+            assessment_skill_scores={"Python": 90, "FastAPI": 86},
+        )
 
         assert isinstance(response, PredictionResponse)
         assert response.prediction in {
@@ -299,6 +321,8 @@ class TestPredictionService:
             "Not Likely Shortlisted",
         }
         assert 0.0 <= response.probability <= 1.0
+        assert response.assessment_score == 88
+        assert response.assessment_skill_scores == {"Python": 90, "FastAPI": 86}
 
     def test_predict_strong_candidate_likely_shortlisted(self) -> None:
         """A strong candidate should be predicted as shortlisted."""

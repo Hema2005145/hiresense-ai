@@ -1,1 +1,1 @@
-["ats_score", "skill_match", "experience_match", "education_match", "keyword_match", "completeness", "num_projects", "num_skills", "has_certifications"]
+["ats_score", "skill_match", "experience_match", "education_match", "keyword_match", "completeness", "num_projects", "num_skills", "has_certifications", "overall_assessment_score", "assessment_skill_average", "assessment_skill_min", "assessment_skill_max"]

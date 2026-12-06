@@ -37,7 +37,7 @@ class FeatureExtractor:
         X = extractor.transform_single(resume_data, ats_result)
     """
 
-    # The 9 features the Random Forest model is trained on.
+    # The features the Random Forest model is trained on.
     # Order matters — it must be identical between training and prediction.
     FEATURE_COLUMNS: list[str] = [
         "ats_score",
@@ -49,6 +49,10 @@ class FeatureExtractor:
         "num_projects",
         "num_skills",
         "has_certifications",
+        "overall_assessment_score",
+        "assessment_skill_average",
+        "assessment_skill_min",
+        "assessment_skill_max",
     ]
 
     def __init__(self, feature_columns: list[str] | None = None) -> None:
@@ -64,6 +68,8 @@ class FeatureExtractor:
         self,
         resumes_data: list[dict[str, Any]],
         ats_results: list[dict[str, Any]],
+        assessment_scores: list[float] | None = None,
+        assessment_skill_scores: list[dict[str, float] | None] | None = None,
     ) -> pd.DataFrame:
         """Transform multiple resume/ATS pairs into a feature DataFrame.
 
@@ -71,6 +77,8 @@ class FeatureExtractor:
             resumes_data: List of parsed resume dictionaries.
             ats_results: List of ATS analysis result dictionaries
                          (must contain `score_breakdown`).
+            assessment_scores: Optional list of questionnaire scores.
+            assessment_skill_scores: Optional list of skill-wise score maps.
 
         Returns:
             DataFrame with columns matching `self._columns`.
@@ -81,9 +89,29 @@ class FeatureExtractor:
                 f"({len(ats_results)}) must have the same length."
             )
 
+        if assessment_scores is None:
+            assessment_scores = [None] * len(resumes_data)
+        if len(assessment_scores) != len(resumes_data):
+            raise ValueError(
+                f"assessment_scores ({len(assessment_scores)}) and resumes_data "
+                f"({len(resumes_data)}) must have the same length."
+            )
+        if assessment_skill_scores is None:
+            assessment_skill_scores = [None] * len(resumes_data)
+        if len(assessment_skill_scores) != len(resumes_data):
+            raise ValueError(
+                f"assessment_skill_scores ({len(assessment_skill_scores)}) and "
+                f"resumes_data ({len(resumes_data)}) must have the same length."
+            )
+
         rows = [
-            self._extract_features(resume, ats)
-            for resume, ats in zip(resumes_data, ats_results)
+            self._extract_features(resume, ats, score, skill_scores)
+            for resume, ats, score, skill_scores in zip(
+                resumes_data,
+                ats_results,
+                assessment_scores,
+                assessment_skill_scores,
+            )
         ]
         df = pd.DataFrame(rows)
         # Ensure column order matches what the model expects
@@ -95,6 +123,8 @@ class FeatureExtractor:
         self,
         resume_data: dict[str, Any],
         ats_result: dict[str, Any],
+        assessment_score: float | None = None,
+        assessment_skill_scores: dict[str, float] | None = None,
     ) -> pd.DataFrame:
         """Transform a single resume/ATS pair into a 1-row DataFrame.
 
@@ -102,11 +132,18 @@ class FeatureExtractor:
             resume_data: Parsed resume dictionary.
             ats_result: ATS analysis result dictionary (must contain
                         `score_breakdown`).
+            assessment_score: Optional candidate questionnaire score.
+            assessment_skill_scores: Optional skill-wise questionnaire scores.
 
         Returns:
             Single-row DataFrame with columns matching `self._columns`.
         """
-        row = self._extract_features(resume_data, ats_result)
+        row = self._extract_features(
+            resume_data,
+            ats_result,
+            assessment_score,
+            assessment_skill_scores,
+        )
         df = pd.DataFrame([row])
         return df[self._columns]
 
@@ -158,8 +195,10 @@ class FeatureExtractor:
         self,
         resume_data: dict[str, Any],
         ats_result: dict[str, Any],
+        assessment_score: float | None = None,
+        assessment_skill_scores: dict[str, float] | None = None,
     ) -> dict[str, float | int]:
-        """Extract the 9 features from a single resume/ATS pair."""
+        """Extract model features from a single resume/ATS/assessment pair."""
         breakdown = ats_result.get("score_breakdown", {})
 
         # Count projects from the parsed resume data
@@ -174,6 +213,17 @@ class FeatureExtractor:
         certs_raw = resume_data.get("certifications", "")
         has_certifications = 1 if self._has_content(certs_raw) else 0
 
+        # Overall assessment score: if provided use it, otherwise fall back to skill_match
+        if assessment_score is not None:
+            eval_score = float(assessment_score)
+        else:
+            eval_score = float(breakdown.get("skills", ats_result.get("ats_score", 0)))
+
+        skill_average, skill_min, skill_max = self._assessment_skill_features(
+            assessment_skill_scores,
+            fallback=eval_score,
+        )
+
         return {
             "ats_score": float(ats_result.get("ats_score", 0)),
             "skill_match": float(breakdown.get("skills", 0)),
@@ -184,7 +234,37 @@ class FeatureExtractor:
             "num_projects": float(num_projects),
             "num_skills": float(num_skills),
             "has_certifications": float(has_certifications),
+            "overall_assessment_score": eval_score,
+            "assessment_skill_average": skill_average,
+            "assessment_skill_min": skill_min,
+            "assessment_skill_max": skill_max,
         }
+
+    @staticmethod
+    def _assessment_skill_features(
+        skill_scores: dict[str, float] | None,
+        *,
+        fallback: float,
+    ) -> tuple[float, float, float]:
+        """Summarize relevant skill-level assessment scores for a fixed model vector."""
+        if not skill_scores:
+            fallback_score = float(fallback)
+            return fallback_score, fallback_score, fallback_score
+
+        values = [
+            max(0.0, min(100.0, float(score)))
+            for score in skill_scores.values()
+            if score is not None
+        ]
+        if not values:
+            fallback_score = float(fallback)
+            return fallback_score, fallback_score, fallback_score
+
+        return (
+            round(sum(values) / len(values), 2),
+            round(min(values), 2),
+            round(max(values), 2),
+        )
 
     @staticmethod
     def _count_items(value: Any) -> int:
